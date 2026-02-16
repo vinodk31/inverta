@@ -1,0 +1,25 @@
+Date,Description,Category,Amount,Payment Method,Vendor
+2025-12-05,Office Supplies - Paper and Pens,Office Supplies,125.50,credit_card,Staples
+2025-12-06,Monthly Internet Service,Utilities,89.99,bank_transfer,Comcast
+2025-12-07,Employee Lunch Meeting,Meals & Entertainment,156.75,credit_card,Panera Bread
+2025-12-08,Software Subscription - QuickBooks,Software,45.00,credit_card,Intuit
+2025-12-10,Gas for Delivery Van,Vehicle Expenses,78.45,debit_card,Shell
+2025-12-11,Printer Ink Cartridges,Office Supplies,89.99,credit_card,Amazon
+2025-12-12,Monthly Phone Bill,Utilities,145.00,bank_transfer,Verizon
+2025-12-13,Cleaning Service,Maintenance,200.00,check,CleanPro Services
+2025-12-14,Marketing Flyers Printing,Marketing,275.00,credit_card,FedEx Office
+2025-12-15,Electric Bill,Utilities,312.45,bank_transfer,BGE
+2025-12-16,Coffee and Snacks for Office,Office Supplies,67.89,cash,Costco
+2025-12-17,Website Hosting Monthly,Software,29.99,credit_card,GoDaddy
+2025-12-18,Employee Training Course,Training,450.00,credit_card,Udemy Business
+2025-12-19,Delivery Vehicle Maintenance,Vehicle Expenses,385.00,debit_card,Jiffy Lube
+2025-12-20,Business Insurance Premium,Insurance,525.00,bank_transfer,State Farm
+2025-12-21,Accounting Software Add-on,Software,19.99,credit_card,Intuit
+2025-12-22,Team Holiday Party,Meals & Entertainment,890.00,credit_card,The Capital Grille
+2025-12-23,Security System Monthly,Utilities,49.99,bank_transfer,ADT
+2025-12-24,Shipping Supplies,Office Supplies,134.50,credit_card,ULINE
+2025-12-26,POS System Fee,Software,79.00,bank_transfer,Square
+2025-12-27,Waste Removal Service,Maintenance,85.00,check,Waste Management
+2025-12-28,Social Media Advertising,Marketing,500.00,credit_card,Facebook Ads
+2025-12-29,Parking Lot Maintenance,Maintenance,350.00,check,ABC Paving
+2025-12-30,Year-End Accounting Services,Professional Services,750.00,bank_transfer,Smith & Associates CPA

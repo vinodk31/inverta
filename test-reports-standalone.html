@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Reports Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100">
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        
+        const ReportsPage = function() {
+            const [reportData, setReportData] = useState({ pnl: null, expenses: null, income: null });
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            const pnlChartRef = useRef(null);
+            const expenseChartRef = useRef(null);
+            const incomeChartRef = useRef(null);
+            const chartsCreated = useRef(false);
+
+            useEffect(function() {
+                fetchReports();
+            }, []);
+
+            useEffect(function() {
+                if (reportData.pnl && !chartsCreated.current) {
+                    createCharts();
+                    chartsCreated.current = true;
+                }
+            }, [reportData]);
+
+            function fetchReports() {
+                setLoading(true);
+                setError(null);
+                var token = localStorage.getItem('token');
+                
+                if (!token) {
+                    setError('No token found. Please login first at http://localhost:3000');
+                    setLoading(false);
+                    return;
+                }
+                
+                var headers = { 'Authorization': 'Bearer ' + token };
+                var params = '?start_date=2020-01-01&end_date=2026-12-31';
+                
+                Promise.all([
+                    fetch('/api/features/reports/pnl' + params, { headers: headers }),
+                    fetch('/api/features/reports/expenses' + params, { headers: headers }),
+                    fetch('/api/features/reports/income' + params, { headers: headers })
+                ]).then(function(responses) {
+                    return Promise.all(responses.map(function(r) { return r.json(); }));
+                }).then(function(results) {
+                    console.log('Reports loaded:', results);
+                    setReportData({
+                        pnl: results[0].success ? results[0].data : null,
+                        expenses: results[1].success ? results[1].data : null,
+                        income: results[2].success ? results[2].data : null
+                    });
+                    setLoading(false);
+                }).catch(function(err) {
+                    console.error('Error fetching reports:', err);
+                    setError(err.message);
+                    setLoading(false);
+                });
+            }
+
+            function createCharts() {
+                console.log('Creating charts with data:', reportData);
+                
+                if (pnlChartRef.current && reportData.pnl && reportData.pnl.totals) {
+                    var totals = reportData.pnl.totals;
+                    console.log('Creating P&L chart with totals:', totals);
+                    new Chart(pnlChartRef.current.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['Income', 'Expenses', 'Net Profit'],
+                            datasets: [{
+                                label: 'Amount ($)',
+                                data: [
+                                    parseFloat(totals.income) || 0,
+                                    parseFloat(totals.expenses) || 0,
+                                    parseFloat(totals.profit) || 0
+                                ],
+                                backgroundColor: ['#10B981', '#EF4444', '#3B82F6']
+                            }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+
+                if (expenseChartRef.current && reportData.expenses && reportData.expenses.by_category) {
+                    var categories = reportData.expenses.by_category;
+                    console.log('Creating expense chart with categories:', categories);
+                    new Chart(expenseChartRef.current.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: categories.map(function(c) { return c.category || 'Uncategorized'; }),
+                            datasets: [{
+                                data: categories.map(function(c) { return parseFloat(c.total) || 0; }),
+                                backgroundColor: ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#6B7280', '#14B8A6', '#F97316', '#84CC16']
+                            }]
+                        },
+                        options: { responsive: true }
+                    });
+                }
+
+                if (incomeChartRef.current && reportData.income && reportData.income.totals) {
+                    var incomeTotals = reportData.income.totals;
+                    console.log('Creating income chart with totals:', incomeTotals);
+                    new Chart(incomeChartRef.current.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['Base Income', 'Tips', 'Total Income'],
+                            datasets: [{
+                                label: 'Amount ($)',
+                                data: [
+                                    parseFloat(incomeTotals.income_without_tips) || 0,
+                                    parseFloat(incomeTotals.tips) || 0,
+                                    parseFloat(incomeTotals.total_income) || 0
+                                ],
+                                backgroundColor: ['#3B82F6', '#10B981', '#8B5CF6']
+                            }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+            }
+
+            function formatMoney(val) {
+                return '$' + parseFloat(val || 0).toLocaleString();
+            }
+
+            var pnlTotals = (reportData.pnl && reportData.pnl.totals) || {};
+            var expenseCategories = (reportData.expenses && reportData.expenses.by_category) || [];
+            var expenseTotal = (reportData.expenses && reportData.expenses.total) || 0;
+            var incomeTotals = (reportData.income && reportData.income.totals) || {};
+
+            if (loading) {
+                return (
+                    <div className="p-6">
+                        <h1 className="text-2xl font-bold mb-6">📈 Financial Reports</h1>
+                        <div className="text-center py-12">
+                            <p className="text-lg">Loading reports...</p>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (error) {
+                return (
+                    <div className="p-6">
+                        <h1 className="text-2xl font-bold mb-6">📈 Financial Reports</h1>
+                        <div className="bg-red-50 text-red-600 p-4 rounded">Error: {error}</div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="p-6">
+                    <h1 className="text-2xl font-bold mb-6">📈 Financial Reports</h1>
+                    
+                    <div className="space-y-6">
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Profit and Loss Summary</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <canvas ref={pnlChartRef}></canvas>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="p-4 bg-green-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Total Income</p>
+                                        <p className="text-2xl font-bold text-green-600">{formatMoney(pnlTotals.income)}</p>
+                                    </div>
+                                    <div className="p-4 bg-red-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Total Expenses</p>
+                                        <p className="text-2xl font-bold text-red-600">{formatMoney(pnlTotals.expenses)}</p>
+                                    </div>
+                                    <div className="p-4 bg-blue-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Net Profit</p>
+                                        <p className="text-2xl font-bold text-blue-600">{formatMoney(pnlTotals.profit)}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Expense Breakdown by Category</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div style={{maxWidth: '300px', margin: '0 auto'}}>
+                                    <canvas ref={expenseChartRef}></canvas>
+                                </div>
+                                <div>
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b">
+                                                <th className="text-left py-2">Category</th>
+                                                <th className="text-right py-2">Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {expenseCategories.map(function(cat, i) {
+                                                return (
+                                                    <tr key={i} className="border-b">
+                                                        <td className="py-2">{cat.category || 'Uncategorized'}</td>
+                                                        <td className="text-right">{formatMoney(cat.total)}</td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                    <div className="mt-4 p-3 bg-gray-50 rounded">
+                                        <p className="font-medium">Total: <span className="text-red-600">{formatMoney(expenseTotal)}</span></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Income Analysis with Tips</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <canvas ref={incomeChartRef}></canvas>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="p-4 bg-blue-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Base Income (without tips)</p>
+                                        <p className="text-2xl font-bold text-blue-600">{formatMoney(incomeTotals.income_without_tips)}</p>
+                                    </div>
+                                    <div className="p-4 bg-green-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Tips</p>
+                                        <p className="text-2xl font-bold text-green-600">{formatMoney(incomeTotals.tips)}</p>
+                                    </div>
+                                    <div className="p-4 bg-purple-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Total Income</p>
+                                        <p className="text-2xl font-bold text-purple-600">{formatMoney(incomeTotals.total_income)}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        ReactDOM.createRoot(document.getElementById('root')).render(<ReportsPage />);
+    </script>
+</body>
+</html>

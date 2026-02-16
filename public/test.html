@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Reports Test - Direct</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="/public/js/chart.min.js"></script>
+    <script>
+        // Check if Chart loaded
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('Chart available:', typeof Chart !== 'undefined');
+            if (typeof Chart === 'undefined') {
+                document.getElementById('chart-status').innerHTML = '<span class="text-red-600">Chart.js failed to load from CDN</span>';
+            } else {
+                document.getElementById('chart-status').innerHTML = '<span class="text-green-600">Chart.js loaded successfully!</span>';
+            }
+        });
+    </script>
+</head>
+<body class="bg-gray-100">
+    <div id="chart-status" class="p-2 bg-yellow-100 text-center">Checking Chart.js...</div>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function App() {
+            const [loggedIn, setLoggedIn] = useState(!!localStorage.getItem('token'));
+            
+            if (!loggedIn) {
+                return <LoginForm onSuccess={() => setLoggedIn(true)} />;
+            }
+            
+            return <ReportsTest />;
+        }
+
+        function LoginForm({ onSuccess }) {
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState(null);
+            
+            const handleLogin = async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                    const res = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: 'demo@inverta.com', password: 'demo1234' })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        localStorage.setItem('token', data.data.token);
+                        localStorage.setItem('user', JSON.stringify(data.data.user));
+                        onSuccess();
+                    } else {
+                        setError(data.error || 'Login failed');
+                    }
+                } catch (err) {
+                    setError(err.message);
+                }
+                setLoading(false);
+            };
+            
+            return (
+                <div className="p-8 max-w-md mx-auto mt-20">
+                    <div className="bg-white rounded-lg shadow p-6">
+                        <h1 className="text-2xl font-bold mb-4">Login Required</h1>
+                        <p className="text-gray-600 mb-4">Click to login with demo account:</p>
+                        {error && <p className="text-red-600 mb-4">{error}</p>}
+                        <button 
+                            onClick={handleLogin}
+                            disabled={loading}
+                            className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:opacity-50"
+                        >
+                            {loading ? 'Logging in...' : 'Login as demo@inverta.com'}
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        function ReportsTest() {
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            const [step, setStep] = useState('init');
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                setStep('fetching');
+                const token = localStorage.getItem('token');
+                const headers = { 'Authorization': 'Bearer ' + token };
+                
+                fetch('/api/features/reports/pnl?start_date=2020-01-01&end_date=2026-12-31', { headers })
+                    .then(res => {
+                        setStep('parsing');
+                        return res.json();
+                    })
+                    .then(result => {
+                        setStep('received');
+                        console.log('API result:', result);
+                        if (result.success) {
+                            setData(result.data);
+                            setStep('success');
+                        } else {
+                            setError('API returned: ' + JSON.stringify(result));
+                            setStep('api-error');
+                        }
+                        setLoading(false);
+                    })
+                    .catch(err => {
+                        setStep('fetch-error');
+                        setError(err.message);
+                        setLoading(false);
+                    });
+            }, []);
+
+            useEffect(() => {
+                if (data && data.totals && chartRef.current && !chartInstance.current) {
+                    try {
+                        chartInstance.current = new Chart(chartRef.current.getContext('2d'), {
+                            type: 'bar',
+                            data: {
+                                labels: ['Income', 'Expenses', 'Profit'],
+                                datasets: [{
+                                    label: 'Amount ($)',
+                                    data: [
+                                        parseFloat(data.totals.income) || 0,
+                                        parseFloat(data.totals.expenses) || 0,
+                                        parseFloat(data.totals.profit) || 0
+                                    ],
+                                    backgroundColor: ['#10B981', '#EF4444', '#3B82F6']
+                                }]
+                            },
+                            options: { responsive: true }
+                        });
+                        setStep('chart-created');
+                    } catch (e) {
+                        setError('Chart error: ' + e.message);
+                    }
+                }
+            }, [data]);
+
+            const fmt = (val) => '$' + parseFloat(val || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+            return (
+                <div className="p-8">
+                    <h1 className="text-2xl font-bold mb-4">Reports Test Page</h1>
+                    
+                    <div className="mb-4 p-3 bg-yellow-100 rounded">
+                        <p><strong>Step:</strong> {step}</p>
+                        <p><strong>Loading:</strong> {loading ? 'Yes' : 'No'}</p>
+                        <p><strong>Error:</strong> {error || 'None'}</p>
+                        <p><strong>Data:</strong> {data ? 'Loaded' : 'Not loaded'}</p>
+                    </div>
+                    
+                    {loading && (
+                        <div className="text-center py-8">
+                            <p className="text-lg">Loading reports...</p>
+                        </div>
+                    )}
+                    
+                    {error && (
+                        <div className="bg-red-100 text-red-600 p-4 rounded mb-4">
+                            <strong>Error:</strong> {error}
+                        </div>
+                    )}
+                    
+                    {data && data.totals && (
+                        <div className="grid grid-cols-2 gap-6">
+                            <div className="bg-white rounded-lg shadow p-6">
+                                <h2 className="font-bold mb-4">P&L Chart</h2>
+                                <canvas ref={chartRef}></canvas>
+                            </div>
+                            
+                            <div className="space-y-4">
+                                <div className="p-4 bg-green-100 rounded">
+                                    <p className="text-sm text-gray-600">Total Income</p>
+                                    <p className="text-2xl font-bold text-green-600">{fmt(data.totals.income)}</p>
+                                </div>
+                                <div className="p-4 bg-red-100 rounded">
+                                    <p className="text-sm text-gray-600">Total Expenses</p>
+                                    <p className="text-2xl font-bold text-red-600">{fmt(data.totals.expenses)}</p>
+                                </div>
+                                <div className="p-4 bg-blue-100 rounded">
+                                    <p className="text-sm text-gray-600">Net Profit</p>
+                                    <p className="text-2xl font-bold text-blue-600">{fmt(data.totals.profit)}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {data && (
+                        <div className="mt-6 p-4 bg-gray-100 rounded">
+                            <h3 className="font-bold mb-2">Raw API Response:</h3>
+                            <pre className="text-xs overflow-auto bg-white p-4 rounded">{JSON.stringify(data, null, 2)}</pre>
+                        </div>
+                    )}
+                    
+                    <div className="mt-6">
+                        <a href="/dashboard" className="text-blue-600 hover:underline">← Back to Dashboard</a>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

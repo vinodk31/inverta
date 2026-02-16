@@ -1,0 +1,11 @@
+Invoice Number,Client Name,Client Email,Invoice Date,Due Date,Amount,Status,Description
+INV-2025-001,ABC Corporation,billing@abccorp.com,2025-12-01,2025-12-31,2500.00,pending,Consulting Services - December
+INV-2025-002,Smith & Partners LLC,accounts@smithpartners.com,2025-12-05,2026-01-04,1850.00,overdue,Website Development Phase 1
+INV-2025-003,Johnson Industries,ap@johnsonindustries.com,2025-12-10,2026-01-09,3200.00,pending,Monthly Maintenance Contract
+INV-2025-004,Metro Restaurant Group,finance@metrorestaurants.com,2025-12-12,2026-01-11,975.00,overdue,POS System Setup
+INV-2025-005,Greenfield Realty,billing@greenfieldrealty.com,2025-12-15,2026-01-14,1500.00,pending,Marketing Campaign Management
+INV-2025-006,Tech Solutions Inc,payables@techsolutions.com,2025-12-18,2026-01-17,4500.00,pending,Software Integration Project
+INV-2025-007,Downtown Fitness Center,admin@downtownfitness.com,2025-12-20,2026-01-19,650.00,overdue,Accounting Services Q4
+INV-2025-008,Harbor View Hotel,accounting@harborview.com,2025-12-22,2026-01-21,2100.00,pending,IT Support Contract
+INV-2025-009,Sunshine Daycare,director@sunshinedaycare.com,2025-12-24,2026-01-23,425.00,pending,Bookkeeping Services
+INV-2025-010,Elite Auto Sales,finance@eliteautosales.com,2025-12-28,2026-01-27,1750.00,pending,Inventory Management Setup

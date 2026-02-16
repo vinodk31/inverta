@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inverta - Smart Business Accounting</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Chart.js for graphs (local copy) -->
+    <script src="/public/js/chart.min.js"></script>
+    <style>
+        .gradient-text {
+            background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .sidebar {
+            width: 240px;
+            background: white;
+            border-right: 1px solid #e5e7eb;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            overflow-y: auto;
+        }
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 4px 8px;
+            color: #374151;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+        .sidebar-item:hover { background: rgba(59, 130, 246, 0.1); }
+        .sidebar-item.active { 
+            background: rgba(59, 130, 246, 0.2); 
+            border-left: 3px solid #3B82F6;
+            color: #2563eb;
+            font-weight: 500;
+        }
+        .main-content {
+            margin-left: 240px;
+        }
+        @media (max-width: 768px) {
+            .sidebar { width: 200px; }
+            .main-content { margin-left: 200px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Simple Router Component
+        const App = () => {
+            const [currentPage, setCurrentPage] = useState('landing');
+            const [user, setUser] = useState(null);
+
+            useEffect(() => {
+                // Check for authentication
+                const token = localStorage.getItem('token');
+                const userData = localStorage.getItem('user');
+                
+                if (token && userData) {
+                    try {
+                        setUser(JSON.parse(userData));
+                    } catch (e) {
+                        console.error('Failed to parse user data:', e);
+                    }
+                }
+
+                // Route based on URL path
+                const path = window.location.pathname;
+                if (path === '/login' || path === '/register') {
+                    setCurrentPage('auth');
+                } else if (path === '/dashboard') {
+                    if (token && userData) {
+                        setCurrentPage('dashboard');
+                    } else {
+                        setCurrentPage('auth');
+                    }
+                } else if (path === '/staff') {
+                    setCurrentPage('staff');
+                } else if (path === '/import') {
+                    setCurrentPage('import');
+                } else {
+                    setCurrentPage('landing');
+                }
+            }, []);
+
+            const handleAuthSuccess = (userData) => {
+                setUser(userData);
+                setCurrentPage('dashboard');
+                window.history.pushState({}, '', '/dashboard');
+            };
+
+            const handleLogout = () => {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                setUser(null);
+                setCurrentPage('landing');
+                window.history.pushState({}, '', '/');
+            };
+
+            const navigateTo = (page) => {
+                setCurrentPage(page);
+                window.history.pushState({}, '', `/${page === 'landing' ? '' : page}`);
+            };
+
+            return (
+                <div>
+                    {currentPage === 'landing' && <LandingPage onNavigate={navigateTo} />}
+                    {currentPage === 'auth' && <AuthPage onAuthSuccess={handleAuthSuccess} />}
+                    {currentPage === 'dashboard' && <DashboardPage user={user} onLogout={handleLogout} onNavigate={navigateTo} />}
+                    {currentPage === 'staff' && <StaffPage user={user} onNavigate={navigateTo} />}
+                    {currentPage === 'import' && <ImportPage user={user} onNavigate={navigateTo} />}
+                </div>
+            );
+        };
+
+        // Landing Page Component
+        const LandingPage = ({ onNavigate }) => {
+            return (
+                <div className="bg-gray-50 min-h-screen">
+                    <header className="bg-white shadow-sm">
+                        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                            <div className="flex justify-between items-center">
+                                <div className="flex items-center gap-3">
+                                    <div className="text-2xl font-bold gradient-text">Inverta</div>
+                                    <span className="text-sm text-gray-600">Smart Business Accounting</span>
+                                </div>
+                                <div className="flex gap-4">
+                                    <button onClick={() => onNavigate('auth')} className="text-blue-600 hover:text-blue-700 font-medium">Sign In</button>
+                                    <button onClick={() => onNavigate('auth')} className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-2 rounded-lg hover:shadow-lg transition">Get Started</button>
+                                </div>
+                            </div>
+                        </nav>
+                    </header>
+
+                    <section className="max-w-7xl mx-auto px-4 py-20 text-center">
+                        <h1 className="text-6xl font-bold mb-6">
+                            Transform Your <span className="gradient-text">Business Finances</span>
+                        </h1>
+                        <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
+                            AI-powered accounting platform with intelligent insights, automated tax calculations, 
+                            and complete inventory management.
+                        </p>
+                        <div className="flex gap-4 justify-center">
+                            <button onClick={() => onNavigate('auth')} className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:shadow-2xl transition">
+                                Start Free Trial
+                            </button>
+                        </div>
+                    </section>
+
+                    <section className="bg-white py-20">
+                        <div className="max-w-7xl mx-auto px-4">
+                            <h2 className="text-4xl font-bold text-center mb-16">Everything You Need</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                                <div className="p-6 border rounded-xl">
+                                    <div className="w-12 h-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg mb-4"></div>
+                                    <h3 className="text-xl font-semibold mb-2">AI Assistant</h3>
+                                    <p className="text-gray-600">Chat with your finances and get instant insights.</p>
+                                </div>
+                                <div className="p-6 border rounded-xl">
+                                    <div className="w-12 h-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg mb-4"></div>
+                                    <h3 className="text-xl font-semibold mb-2">Tax Management</h3>
+                                    <p className="text-gray-600">Automated tax calculations and deductions.</p>
+                                </div>
+                                <div className="p-6 border rounded-xl">
+                                    <div className="w-12 h-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg mb-4"></div>
+                                    <h3 className="text-xl font-semibold mb-2">Inventory Control</h3>
+                                    <p className="text-gray-600">Track stock levels and manage suppliers.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            );
+        };
+
+        // Simple Auth Page (login/register)
+        const AuthPage = ({ onAuthSuccess }) => {
+            const [mode, setMode] = useState('login');
+            const [email, setEmail] = useState('');
+            const [password, setPassword] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                setError('');
+
+                try {
+                    const response = await fetch(`/api/auth/${mode}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email, password, merchantName: 'Demo User' })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        if (mode === 'login') {
+                            localStorage.setItem('token', data.token);
+                            localStorage.setItem('user', JSON.stringify(data.user));
+                            onAuthSuccess(data.user);
+                        } else {
+                            alert('Registration successful! Please check your email.');
+                        }
+                    } else {
+                        setError(data.error || 'Authentication failed');
+                    }
+                } catch (err) {
+                    setError('Network error');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+                    <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
+                        <div className="text-center mb-8">
+                            <h1 className="text-3xl font-bold gradient-text mb-2">Inverta</h1>
+                            <p className="text-gray-600">{mode === 'login' ? 'Welcome back!' : 'Create account'}</p>
+                        </div>
+
+                        {error && <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>}
+
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <input
+                                type="email"
+                                placeholder="Email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required
+                            />
+                            <input
+                                type="password"
+                                placeholder="Password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required
+                            />
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50"
+                            >
+                                {loading ? 'Processing...' : (mode === 'login' ? 'Sign In' : 'Sign Up')}
+                            </button>
+                        </form>
+
+                        <p className="mt-6 text-center text-sm text-gray-600">
+                            {mode === 'login' ? "Don't have an account? " : "Already have an account? "}
+                            <button onClick={() => setMode(mode === 'login' ? 'register' : 'login')} className="text-blue-600 font-medium">
+                                {mode === 'login' ? 'Sign up' : 'Sign in'}
+                            </button>
+                        </p>
+
+                        <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                            <p className="text-sm text-gray-600 mb-2">Demo Login:</p>
+                            <p className="text-xs text-gray-600">Email: demo@inverta.com</p>
+                            <p className="text-xs text-gray-600">Password: demo1234</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // AI Chatbot Component
+        const AIChatbot = () => {
+            const [isOpen, setIsOpen] = useState(false);
+            const [messages, setMessages] = useState([]);
+            const [input, setInput] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [conversationId, setConversationId] = useState(null);
+            const messagesEndRef = React.useRef(null);
+
+            const scrollToBottom = () => {
+                messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+            };
+
+            useEffect(() => {
+                scrollToBottom();
+            }, [messages]);
+
+            const startConversation = async () => {
+                try {
+                    const response = await fetch('/api/chatbot/conversation', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        },
+                        body: JSON.stringify({})
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        setConversationId(data.data.conversationId);
+                        // Add welcome message
+                        setMessages([{
+                            role: 'assistant',
+                            content: '👋 Hello! I\'m your accounting assistant. Ask me about your revenue, expenses, profit, invoices, or say "help" for more options!'
+                        }]);
+                    }
+                } catch (error) {
+                    console.error('Failed to start conversation:', error);
+                }
+            };
+
+            const handleOpen = () => {
+                setIsOpen(true);
+                if (!conversationId) {
+                    startConversation();
+                }
+            };
+
+            const sendMessage = async () => {
+                if (!input.trim() || loading) return;
+
+                const userMessage = input.trim();
+                setInput('');
+                setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+                setLoading(true);
+
+                try {
+                    const response = await fetch('/api/chatbot/message', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        },
+                        body: JSON.stringify({
+                            conversationId,
+                            message: userMessage
+                        })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        setMessages(prev => [...prev, { 
+                            role: 'assistant', 
+                            content: data.data.response 
+                        }]);
+                    } else {
+                        setMessages(prev => [...prev, { 
+                            role: 'assistant', 
+                            content: '❌ Sorry, something went wrong. Please try again.' 
+                        }]);
+                    }
+                } catch (error) {
+                    console.error('Failed to send message:', error);
+                    setMessages(prev => [...prev, { 
+                        role: 'assistant', 
+                        content: '❌ Connection error. Please try again.' 
+                    }]);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            };
+
+            return (
+                <React.Fragment>
+                    {/* Chat Button */}
+                    <button
+                        onClick={handleOpen}
+                        className="fixed bottom-6 right-6 w-14 h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg flex items-center justify-center text-2xl z-50 transition-transform hover:scale-110"
+                        title="AI Assistant"
+                    >
+                        🤖
+                    </button>
+
+                    {/* Chat Window */}
+                    {isOpen && (
+                        <div className="fixed bottom-24 right-6 w-96 h-[500px] bg-white rounded-lg shadow-2xl flex flex-col z-50 border">
+                            {/* Header */}
+                            <div className="bg-blue-600 text-white p-4 rounded-t-lg flex justify-between items-center">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xl">🤖</span>
+                                    <span className="font-semibold">AI Assistant</span>
+                                </div>
+                                <button
+                                    onClick={() => setIsOpen(false)}
+                                    className="text-white hover:text-gray-200 text-xl"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+
+                            {/* Messages */}
+                            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                                {messages.map((msg, i) => (
+                                    <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                        <div className={`max-w-[80%] p-3 rounded-lg ${
+                                            msg.role === 'user' 
+                                                ? 'bg-blue-600 text-white' 
+                                                : 'bg-gray-100 text-gray-800'
+                                        }`}>
+                                            <div style={{whiteSpace: 'pre-wrap'}}>{msg.content}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                                {loading && (
+                                    <div className="flex justify-start">
+                                        <div className="bg-gray-100 p-3 rounded-lg">
+                                            <span className="animate-pulse">Thinking...</span>
+                                        </div>
+                                    </div>
+                                )}
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            {/* Input */}
+                            <div className="p-4 border-t">
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        value={input}
+                                        onChange={(e) => setInput(e.target.value)}
+                                        onKeyPress={handleKeyPress}
+                                        placeholder="Ask about your finances..."
+                                        className="flex-1 border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        disabled={loading}
+                                    />
+                                    <button
+                                        onClick={sendMessage}
+                                        disabled={loading || !input.trim()}
+                                        className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                                    >
+                                        Send
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </React.Fragment>
+            );
+        };
+
+        // Sidebar Component
+        const Sidebar = ({ currentView, onNavigate, user }) => {
+            const menuItems = [
+                { id: 'overview', label: 'Dashboard', icon: '📊' },
+                { id: 'reports', label: 'Reports & Charts', icon: '📈' },
+                { id: 'payments', label: 'Payments', icon: '💳' },
+                { id: 'recurring', label: 'Recurring Invoices', icon: '🔄' },
+                { id: 'tax', label: 'Tax Management', icon: '💰' },
+                { id: 'bank', label: 'Bank Accounts', icon: '🏦' },
+                { id: 'team', label: 'Team', icon: '👥' },
+                { id: 'budgets', label: 'Budgets', icon: '📋' },
+                { id: 'inventory', label: 'Inventory', icon: '📦' },
+                { id: 'time', label: 'Time Tracking', icon: '⏱️' },
+                { id: 'import', label: 'Import Data', icon: '📁' },
+            ];
+            if (user?.isAdmin) {
+                menuItems.push({ id: 'staff', label: 'Staff Management', icon: '👤' });
+            }
+            return (
+                <div className="sidebar">
+                    <div className="p-4 border-b">
+                        <h2 className="text-xl font-bold gradient-text">Inverta</h2>
+                    </div>
+                    <nav className="p-2">
+                        {menuItems.map(item => (
+                            <button
+                                key={item.id}
+                                onClick={() => onNavigate(item.id)}
+                                className={`sidebar-item w-full text-left ${currentView === item.id ? 'active' : ''}`}
+                            >
+                                <span className="mr-3">{item.icon}</span>
+                                {item.label}
+                            </button>
+                        ))}
+                    </nav>
+                </div>
+            );
+        };
+
+        // Reports Page with Charts
+        const ReportsPage = function() {
+            const [reportData, setReportData] = useState({ pnl: null, expenses: null, income: null });
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            const pnlChartRef = useRef(null);
+            const expenseChartRef = useRef(null);
+            const incomeChartRef = useRef(null);
+            const chartsCreated = useRef(false);
+
+            useEffect(function() {
+                fetchReports();
+            }, []);
+
+            useEffect(function() {
+                if (reportData.pnl && !chartsCreated.current) {
+                    createCharts();
+                    chartsCreated.current = true;
+                }
+            }, [reportData]);
+
+            function fetchReports() {
+                setLoading(true);
+                setError(null);
+                var token = localStorage.getItem('token');
+                var headers = { 'Authorization': 'Bearer ' + token };
+                var params = '?start_date=2020-01-01&end_date=2026-12-31';
+                
+                Promise.all([
+                    fetch('/api/features/reports/pnl' + params, { headers: headers }),
+                    fetch('/api/features/reports/expenses' + params, { headers: headers }),
+                    fetch('/api/features/reports/income' + params, { headers: headers })
+                ]).then(function(responses) {
+                    return Promise.all(responses.map(function(r) { return r.json(); }));
+                }).then(function(results) {
+                    console.log('Reports loaded:', results);
+                    setReportData({
+                        pnl: results[0].success ? results[0].data : null,
+                        expenses: results[1].success ? results[1].data : null,
+                        income: results[2].success ? results[2].data : null
+                    });
+                    setLoading(false);
+                }).catch(function(err) {
+                    console.error('Error fetching reports:', err);
+                    setError(err.message);
+                    setLoading(false);
+                });
+            }
+
+            function createCharts() {
+                // P&L Chart
+                if (pnlChartRef.current && reportData.pnl && reportData.pnl.totals) {
+                    var totals = reportData.pnl.totals;
+                    new Chart(pnlChartRef.current.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['Income', 'Expenses', 'Net Profit'],
+                            datasets: [{
+                                label: 'Amount ($)',
+                                data: [
+                                    parseFloat(totals.income) || 0,
+                                    parseFloat(totals.expenses) || 0,
+                                    parseFloat(totals.profit) || 0
+                                ],
+                                backgroundColor: ['#10B981', '#EF4444', '#3B82F6']
+                            }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+
+                // Expense Chart
+                if (expenseChartRef.current && reportData.expenses && reportData.expenses.by_category) {
+                    var categories = reportData.expenses.by_category;
+                    new Chart(expenseChartRef.current.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: categories.map(function(c) { return c.category || 'Uncategorized'; }),
+                            datasets: [{
+                                data: categories.map(function(c) { return parseFloat(c.total) || 0; }),
+                                backgroundColor: ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#6B7280', '#14B8A6', '#F97316', '#84CC16']
+                            }]
+                        },
+                        options: { responsive: true }
+                    });
+                }
+
+                // Income Chart
+                if (incomeChartRef.current && reportData.income && reportData.income.totals) {
+                    var incomeTotals = reportData.income.totals;
+                    new Chart(incomeChartRef.current.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['Base Income', 'Tips', 'Total Income'],
+                            datasets: [{
+                                label: 'Amount ($)',
+                                data: [
+                                    parseFloat(incomeTotals.income_without_tips) || 0,
+                                    parseFloat(incomeTotals.tips) || 0,
+                                    parseFloat(incomeTotals.total_income) || 0
+                                ],
+                                backgroundColor: ['#3B82F6', '#10B981', '#8B5CF6']
+                            }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+            }
+
+            function formatMoney(val) {
+                return '$' + parseFloat(val || 0).toLocaleString();
+            }
+
+            // Get values safely
+            var pnlTotals = (reportData.pnl && reportData.pnl.totals) || {};
+            var expenseCategories = (reportData.expenses && reportData.expenses.by_category) || [];
+            var expenseTotal = (reportData.expenses && reportData.expenses.total) || 0;
+            var incomeTotals = (reportData.income && reportData.income.totals) || {};
+
+            if (loading) {
+                return (
+                    <div className="p-6">
+                        <h1 className="text-2xl font-bold mb-6">📈 Financial Reports</h1>
+                        <div className="text-center py-12">
+                            <p className="text-lg">Loading reports...</p>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (error) {
+                return (
+                    <div className="p-6">
+                        <h1 className="text-2xl font-bold mb-6">📈 Financial Reports</h1>
+                        <div className="bg-red-50 text-red-600 p-4 rounded">Error: {error}</div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="p-6">
+                    <h1 className="text-2xl font-bold mb-6">📈 Financial Reports</h1>
+                    
+                    <div className="space-y-6">
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Profit and Loss Summary</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <canvas ref={pnlChartRef}></canvas>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="p-4 bg-green-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Total Income</p>
+                                        <p className="text-2xl font-bold text-green-600">{formatMoney(pnlTotals.income)}</p>
+                                    </div>
+                                    <div className="p-4 bg-red-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Total Expenses</p>
+                                        <p className="text-2xl font-bold text-red-600">{formatMoney(pnlTotals.expenses)}</p>
+                                    </div>
+                                    <div className="p-4 bg-blue-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Net Profit</p>
+                                        <p className="text-2xl font-bold text-blue-600">{formatMoney(pnlTotals.profit)}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Expense Breakdown by Category</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div style={{maxWidth: '300px', margin: '0 auto'}}>
+                                    <canvas ref={expenseChartRef}></canvas>
+                                </div>
+                                <div>
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b">
+                                                <th className="text-left py-2">Category</th>
+                                                <th className="text-right py-2">Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {expenseCategories.map(function(cat, i) {
+                                                return (
+                                                    <tr key={i} className="border-b">
+                                                        <td className="py-2">{cat.category || 'Uncategorized'}</td>
+                                                        <td className="text-right">{formatMoney(cat.total)}</td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                    <div className="mt-4 p-3 bg-gray-50 rounded">
+                                        <p className="font-medium">Total: <span className="text-red-600">{formatMoney(expenseTotal)}</span></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Income Analysis with Tips</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <canvas ref={incomeChartRef}></canvas>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="p-4 bg-blue-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Base Income (without tips)</p>
+                                        <p className="text-2xl font-bold text-blue-600">{formatMoney(incomeTotals.income_without_tips)}</p>
+                                    </div>
+                                    <div className="p-4 bg-green-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Tips</p>
+                                        <p className="text-2xl font-bold text-green-600">{formatMoney(incomeTotals.tips)}</p>
+                                    </div>
+                                    <div className="p-4 bg-purple-50 rounded-lg">
+                                        <p className="text-sm text-gray-600">Total Income</p>
+                                        <p className="text-2xl font-bold text-purple-600">{formatMoney(incomeTotals.total_income)}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Time Tracking Page
+        const TimeTrackingPage = function() {
+            const [projects, setProjects] = useState([]);
+            const [entries, setEntries] = useState([]);
+            const [newEntry, setNewEntry] = useState({ project_id: '', description: '', hours: '', hourly_rate: '', date: new Date().toISOString().split('T')[0] });
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                fetchData();
+            }, []);
+
+            const fetchData = async () => {
+                const headers = { 'Authorization': `Bearer ${localStorage.getItem('token')}` };
+                try {
+                    const [projRes, entryRes] = await Promise.all([
+                        fetch('/api/features/projects', { headers }),
+                        fetch('/api/features/time-entries', { headers })
+                    ]);
+                    const [projData, entryData] = await Promise.all([projRes.json(), entryRes.json()]);
+                    setProjects(projData.success ? projData.data : []);
+                    setEntries(entryData.success ? entryData.data : []);
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+                setLoading(false);
+            };
+
+            const handleAddEntry = async (e) => {
+                e.preventDefault();
+                const headers = { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Content-Type': 'application/json' };
+                try {
+                    const res = await fetch('/api/features/time-entries', {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify(newEntry)
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setEntries([data.data, ...entries]);
+                        setNewEntry({ project_id: '', description: '', hours: '', hourly_rate: '', date: new Date().toISOString().split('T')[0] });
+                    }
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+            };
+
+            const totalHours = entries.reduce((sum, e) => sum + parseFloat(e.hours || 0), 0);
+            const totalBillable = entries.reduce((sum, e) => sum + (parseFloat(e.hours || 0) * parseFloat(e.hourly_rate || 0)), 0);
+
+            return (
+                <div className="p-6">
+                    <h1 className="text-2xl font-bold mb-6">⏱️ Time Tracking</h1>
+                    
+                    {/* Summary Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div className="bg-white p-4 rounded-lg shadow">
+                            <p className="text-sm text-gray-600">Total Hours</p>
+                            <p className="text-2xl font-bold text-blue-600">{totalHours.toFixed(1)} hrs</p>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow">
+                            <p className="text-sm text-gray-600">Billable Amount</p>
+                            <p className="text-2xl font-bold text-green-600">{'$' + totalBillable.toFixed(2)}</p>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow">
+                            <p className="text-sm text-gray-600">Entries</p>
+                            <p className="text-2xl font-bold text-purple-600">{entries.length}</p>
+                        </div>
+                    </div>
+
+                    {/* Add Time Entry Form */}
+                    <div className="bg-white rounded-lg shadow p-6 mb-6">
+                        <h2 className="text-lg font-bold mb-4">Log Time</h2>
+                        <form onSubmit={handleAddEntry} className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                            <input type="date" value={newEntry.date} onChange={e => setNewEntry({...newEntry, date: e.target.value})} className="border rounded px-3 py-2" required />
+                            <input type="text" placeholder="Description" value={newEntry.description} onChange={e => setNewEntry({...newEntry, description: e.target.value})} className="border rounded px-3 py-2" required />
+                            <input type="number" step="0.25" placeholder="Hours" value={newEntry.hours} onChange={e => setNewEntry({...newEntry, hours: e.target.value})} className="border rounded px-3 py-2" required />
+                            <input type="number" step="0.01" placeholder="Rate $/hr" value={newEntry.hourly_rate} onChange={e => setNewEntry({...newEntry, hourly_rate: e.target.value})} className="border rounded px-3 py-2" required />
+                            <button type="submit" className="bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-700">Add Entry</button>
+                        </form>
+                    </div>
+
+                    {/* Time Entries List */}
+                    <div className="bg-white rounded-lg shadow">
+                        <table className="w-full">
+                            <thead className="bg-gray-50">
+                                <tr>
+                                    <th className="text-left p-4">Date</th>
+                                    <th className="text-left p-4">Description</th>
+                                    <th className="text-right p-4">Hours</th>
+                                    <th className="text-right p-4">Rate</th>
+                                    <th className="text-right p-4">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {entries.map((entry, i) => (
+                                    <tr key={i} className="border-t">
+                                        <td className="p-4">{new Date(entry.date).toLocaleDateString()}</td>
+                                        <td className="p-4">{entry.description}</td>
+                                        <td className="p-4 text-right">{parseFloat(entry.hours).toFixed(2)}</td>
+                                        <td className="p-4 text-right">{'$' + parseFloat(entry.hourly_rate || 0).toFixed(2)}</td>
+                                        <td className="p-4 text-right font-medium">{'$' + (parseFloat(entry.hours) * parseFloat(entry.hourly_rate || 0)).toFixed(2)}</td>
+                                    </tr>
+                                ))}
+                                {entries.length === 0 && (
+                                    <tr><td colSpan="5" className="p-8 text-center text-gray-500">No time entries yet</td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        // Inventory Page with Image Upload
+        const InventoryPage = () => {
+            const [items, setItems] = useState([]);
+            const [newItem, setNewItem] = useState({ name: '', sku: '', quantity: '', cost: '', price: '', category: '' });
+            const [imageFile, setImageFile] = useState(null);
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                fetchItems();
+            }, []);
+
+            const fetchItems = async () => {
+                try {
+                    const res = await fetch('/api/features/inventory', {
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                    });
+                    const data = await res.json();
+                    setItems(data.success ? data.data : []);
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+                setLoading(false);
+            };
+
+            const handleAddItem = async (e) => {
+                e.preventDefault();
+                const formData = new FormData();
+                Object.keys(newItem).forEach(key => formData.append(key, newItem[key]));
+                if (imageFile) formData.append('image', imageFile);
+
+                try {
+                    const res = await fetch('/api/features/inventory', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+                        body: formData
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setItems([data.data, ...items]);
+                        setNewItem({ name: '', sku: '', quantity: '', cost: '', price: '', category: '' });
+                        setImageFile(null);
+                    }
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+            };
+
+            const totalValue = items.reduce((sum, item) => sum + (parseFloat(item.quantity || 0) * parseFloat(item.cost || 0)), 0);
+
+            return (
+                <div className="p-6">
+                    <h1 className="text-2xl font-bold mb-6">📦 Inventory Management</h1>
+                    
+                    {/* Summary */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div className="bg-white p-4 rounded-lg shadow">
+                            <p className="text-sm text-gray-600">Total Items</p>
+                            <p className="text-2xl font-bold text-blue-600">{items.length}</p>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow">
+                            <p className="text-sm text-gray-600">Total Units</p>
+                            <p className="text-2xl font-bold text-green-600">{items.reduce((sum, i) => sum + parseInt(i.quantity || 0), 0)}</p>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow">
+                            <p className="text-sm text-gray-600">Inventory Value</p>
+                            <p className="text-2xl font-bold text-purple-600">{'$' + totalValue.toFixed(2)}</p>
+                        </div>
+                    </div>
+
+                    {/* Add Item Form */}
+                    <div className="bg-white rounded-lg shadow p-6 mb-6">
+                        <h2 className="text-lg font-bold mb-4">Add New Item</h2>
+                        <form onSubmit={handleAddItem} className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <input type="text" placeholder="Item Name" value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} className="border rounded px-3 py-2" required />
+                                <input type="text" placeholder="SKU" value={newItem.sku} onChange={e => setNewItem({...newItem, sku: e.target.value})} className="border rounded px-3 py-2" />
+                                <input type="text" placeholder="Category" value={newItem.category} onChange={e => setNewItem({...newItem, category: e.target.value})} className="border rounded px-3 py-2" />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <input type="number" placeholder="Quantity" value={newItem.quantity} onChange={e => setNewItem({...newItem, quantity: e.target.value})} className="border rounded px-3 py-2" required />
+                                <input type="number" step="0.01" placeholder="Cost $" value={newItem.cost} onChange={e => setNewItem({...newItem, cost: e.target.value})} className="border rounded px-3 py-2" />
+                                <input type="number" step="0.01" placeholder="Price $" value={newItem.price} onChange={e => setNewItem({...newItem, price: e.target.value})} className="border rounded px-3 py-2" />
+                            </div>
+                            <div className="flex gap-4 items-center">
+                                <input type="file" accept="image/*" onChange={e => setImageFile(e.target.files[0])} className="border rounded px-3 py-2" />
+                                <span className="text-sm text-gray-500">{imageFile ? `📷 ${imageFile.name}` : 'Upload product image (optional)'}</span>
+                            </div>
+                            <button type="submit" className="bg-blue-600 text-white rounded px-6 py-2 hover:bg-blue-700">Add Item</button>
+                        </form>
+                    </div>
+
+                    {/* Items Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {items.map((item, i) => (
+                            <div key={i} className="bg-white rounded-lg shadow overflow-hidden">
+                                {item.image_url ? (
+                                    <img src={item.image_url} alt={item.name} className="w-full h-40 object-cover" />
+                                ) : (
+                                    <div className="w-full h-40 bg-gray-100 flex items-center justify-center text-4xl">📦</div>
+                                )}
+                                <div className="p-4">
+                                    <h3 className="font-bold">{item.name}</h3>
+                                    <p className="text-sm text-gray-500">{item.sku || 'No SKU'}</p>
+                                    <p className="text-sm text-gray-500">{item.category || 'Uncategorized'}</p>
+                                    <div className="flex justify-between mt-2">
+                                        <span className="text-blue-600 font-medium">Qty: {item.quantity}</span>
+                                        <span className="text-green-600 font-medium">{'$' + parseFloat(item.price || 0).toFixed(2)}</span>
+                                    </div>
+                                    {item.ai_analysis && (
+                                        <div className="mt-2 p-2 bg-purple-50 rounded text-xs">
+                                            <span className="font-medium">🤖 AI:</span> {item.ai_analysis}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Team Page
+        const TeamPage = () => {
+            const [teams, setTeams] = useState([]);
+            const [selectedTeam, setSelectedTeam] = useState(null);
+            const [members, setMembers] = useState([]);
+            const [tasks, setTasks] = useState([]);
+            const [activity, setActivity] = useState([]);
+            const [newTeam, setNewTeam] = useState({ name: '', description: '' });
+            const [newMember, setNewMember] = useState({ email: '', role: 'member' });
+            const [newTask, setNewTask] = useState({ title: '', description: '', due_date: '', priority: 'medium' });
+            const [loading, setLoading] = useState(true);
+            const [activeTab, setActiveTab] = useState('members');
+
+            useEffect(() => {
+                fetchTeams();
+                fetchTasks();
+                fetchActivity();
+            }, []);
+
+            useEffect(() => {
+                if (selectedTeam) {
+                    fetchMembers(selectedTeam.id);
+                }
+            }, [selectedTeam]);
+
+            const fetchTeams = async () => {
+                try {
+                    const res = await fetch('/api/features/teams', {
+                        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setTeams(data.data);
+                        if (data.data.length > 0 && !selectedTeam) {
+                            setSelectedTeam(data.data[0]);
+                        }
+                    }
+                } catch (err) {
+                    console.error('Error fetching teams:', err);
+                }
+                setLoading(false);
+            };
+
+            const fetchMembers = async (teamId) => {
+                try {
+                    const res = await fetch('/api/features/teams/' + teamId + '/members', {
+                        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setMembers(data.data);
+                    }
+                } catch (err) {
+                    console.error('Error fetching members:', err);
+                }
+            };
+
+            const fetchTasks = async () => {
+                try {
+                    const res = await fetch('/api/features/tasks', {
+                        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setTasks(data.data);
+                    }
+                } catch (err) {
+                    console.error('Error fetching tasks:', err);
+                }
+            };
+
+            const fetchActivity = async () => {
+                try {
+                    const res = await fetch('/api/features/activity', {
+                        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setActivity(data.data);
+                    }
+                } catch (err) {
+                    console.error('Error fetching activity:', err);
+                }
+            };
+
+            const handleCreateTeam = async (e) => {
+                e.preventDefault();
+                try {
+                    const res = await fetch('/api/features/teams', {
+                        method: 'POST',
+                        headers: { 
+                            'Authorization': 'Bearer ' + localStorage.getItem('token'),
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(newTeam)
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setNewTeam({ name: '', description: '' });
+                        fetchTeams();
+                    }
+                } catch (err) {
+                    console.error('Error creating team:', err);
+                }
+            };
+
+            const handleAddMember = async (e) => {
+                e.preventDefault();
+                if (!selectedTeam) return;
+                try {
+                    const res = await fetch('/api/features/teams/' + selectedTeam.id + '/members', {
+                        method: 'POST',
+                        headers: { 
+                            'Authorization': 'Bearer ' + localStorage.getItem('token'),
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(newMember)
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setNewMember({ email: '', role: 'member' });
+                        fetchMembers(selectedTeam.id);
+                    } else {
+                        alert(data.error || 'Failed to add member');
+                    }
+                } catch (err) {
+                    console.error('Error adding member:', err);
+                }
+            };
+
+            const handleRemoveMember = async (memberId) => {
+                if (!selectedTeam || !confirm('Remove this team member?')) return;
+                try {
+                    await fetch('/api/features/teams/' + selectedTeam.id + '/members/' + memberId, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                    });
+                    fetchMembers(selectedTeam.id);
+                } catch (err) {
+                    console.error('Error removing member:', err);
+                }
+            };
+
+            const handleCreateTask = async (e) => {
+                e.preventDefault();
+                try {
+                    const res = await fetch('/api/features/tasks', {
+                        method: 'POST',
+                        headers: { 
+                            'Authorization': 'Bearer ' + localStorage.getItem('token'),
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ ...newTask, entity_type: 'general', entity_id: 0 })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setNewTask({ title: '', description: '', due_date: '', priority: 'medium' });
+                        fetchTasks();
+                    }
+                } catch (err) {
+                    console.error('Error creating task:', err);
+                }
+            };
+
+            const handleTaskStatus = async (taskId, status) => {
+                try {
+                    await fetch('/api/features/tasks/' + taskId, {
+                        method: 'PATCH',
+                        headers: { 
+                            'Authorization': 'Bearer ' + localStorage.getItem('token'),
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ status })
+                    });
+                    fetchTasks();
+                } catch (err) {
+                    console.error('Error updating task:', err);
+                }
+            };
+
+            const getRoleColor = (role) => {
+                switch(role) {
+                    case 'owner': return 'bg-purple-100 text-purple-800';
+                    case 'admin': return 'bg-blue-100 text-blue-800';
+                    case 'member': return 'bg-green-100 text-green-800';
+                    case 'viewer': return 'bg-gray-100 text-gray-800';
+                    default: return 'bg-gray-100 text-gray-800';
+                }
+            };
+
+            const getPriorityColor = (priority) => {
+                switch(priority) {
+                    case 'urgent': return 'bg-red-500';
+                    case 'high': return 'bg-orange-500';
+                    case 'medium': return 'bg-yellow-500';
+                    case 'low': return 'bg-green-500';
+                    default: return 'bg-gray-500';
+                }
+            };
+
+            if (loading) {
+                return (
+                    <div className="p-6">
+                        <h1 className="text-2xl font-bold mb-6">👥 Team Collaboration</h1>
+                        <p>Loading...</p>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="p-6">
+                    <h1 className="text-2xl font-bold mb-6">👥 Team Collaboration</h1>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                        {/* Teams List */}
+                        <div className="lg:col-span-1">
+                            <div className="bg-white rounded-lg shadow p-4 mb-4">
+                                <h2 className="font-bold mb-3">Your Teams</h2>
+                                <div className="space-y-2">
+                                    {teams.map(team => (
+                                        <div 
+                                            key={team.id}
+                                            onClick={() => setSelectedTeam(team)}
+                                            className={'p-3 rounded cursor-pointer ' + (selectedTeam?.id === team.id ? 'bg-blue-100 border-blue-500 border' : 'bg-gray-50 hover:bg-gray-100')}
+                                        >
+                                            <p className="font-medium">{team.name}</p>
+                                            <p className="text-xs text-gray-500">{team.member_count || 1} members</p>
+                                        </div>
+                                    ))}
+                                    {teams.length === 0 && (
+                                        <p className="text-gray-500 text-sm">No teams yet</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Create Team */}
+                            <div className="bg-white rounded-lg shadow p-4">
+                                <h3 className="font-bold mb-3">Create Team</h3>
+                                <form onSubmit={handleCreateTeam} className="space-y-2">
+                                    <input
+                                        type="text"
+                                        placeholder="Team name"
+                                        value={newTeam.name}
+                                        onChange={e => setNewTeam({...newTeam, name: e.target.value})}
+                                        className="w-full border rounded px-3 py-2 text-sm"
+                                        required
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="Description (optional)"
+                                        value={newTeam.description}
+                                        onChange={e => setNewTeam({...newTeam, description: e.target.value})}
+                                        className="w-full border rounded px-3 py-2 text-sm"
+                                    />
+                                    <button type="submit" className="w-full bg-blue-600 text-white rounded py-2 text-sm hover:bg-blue-700">
+                                        Create Team
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        {/* Main Content */}
+                        <div className="lg:col-span-3">
+                            {selectedTeam ? (
+                                <div className="bg-white rounded-lg shadow">
+                                    <div className="p-4 border-b">
+                                        <h2 className="text-xl font-bold">{selectedTeam.name}</h2>
+                                        {selectedTeam.description && <p className="text-gray-600 text-sm">{selectedTeam.description}</p>}
+                                    </div>
+
+                                    {/* Tabs */}
+                                    <div className="border-b flex">
+                                        {['members', 'tasks', 'activity'].map(tab => (
+                                            <button
+                                                key={tab}
+                                                onClick={() => setActiveTab(tab)}
+                                                className={'px-4 py-3 font-medium ' + (activeTab === tab ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700')}
+                                            >
+                                                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="p-4">
+                                        {/* Members Tab */}
+                                        {activeTab === 'members' && (
+                                            <div>
+                                                <form onSubmit={handleAddMember} className="flex gap-2 mb-4">
+                                                    <input
+                                                        type="email"
+                                                        placeholder="Email address"
+                                                        value={newMember.email}
+                                                        onChange={e => setNewMember({...newMember, email: e.target.value})}
+                                                        className="flex-1 border rounded px-3 py-2"
+                                                        required
+                                                    />
+                                                    <select
+                                                        value={newMember.role}
+                                                        onChange={e => setNewMember({...newMember, role: e.target.value})}
+                                                        className="border rounded px-3 py-2"
+                                                    >
+                                                        <option value="member">Member</option>
+                                                        <option value="admin">Admin</option>
+                                                        <option value="viewer">Viewer</option>
+                                                    </select>
+                                                    <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                                                        Add
+                                                    </button>
+                                                </form>
+
+                                                <div className="space-y-2">
+                                                    {members.map(member => (
+                                                        <div key={member.id} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                                                            <div className="flex items-center gap-3">
+                                                                <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">
+                                                                    {(member.name || member.email || '?').charAt(0).toUpperCase()}
+                                                                </div>
+                                                                <div>
+                                                                    <p className="font-medium">{member.name || 'Unnamed'}</p>
+                                                                    <p className="text-sm text-gray-500">{member.email}</p>
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={'px-2 py-1 rounded text-xs font-medium ' + getRoleColor(member.role)}>
+                                                                    {member.role}
+                                                                </span>
+                                                                {member.role !== 'owner' && (
+                                                                    <button onClick={() => handleRemoveMember(member.id)} className="text-red-500 hover:text-red-700">
+                                                                        ✕
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                    {members.length === 0 && (
+                                                        <p className="text-gray-500 text-center py-4">No members yet. Add team members above.</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Tasks Tab */}
+                                        {activeTab === 'tasks' && (
+                                            <div>
+                                                <form onSubmit={handleCreateTask} className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-4">
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Task title"
+                                                        value={newTask.title}
+                                                        onChange={e => setNewTask({...newTask, title: e.target.value})}
+                                                        className="border rounded px-3 py-2"
+                                                        required
+                                                    />
+                                                    <input
+                                                        type="date"
+                                                        value={newTask.due_date}
+                                                        onChange={e => setNewTask({...newTask, due_date: e.target.value})}
+                                                        className="border rounded px-3 py-2"
+                                                    />
+                                                    <select
+                                                        value={newTask.priority}
+                                                        onChange={e => setNewTask({...newTask, priority: e.target.value})}
+                                                        className="border rounded px-3 py-2"
+                                                    >
+                                                        <option value="low">Low</option>
+                                                        <option value="medium">Medium</option>
+                                                        <option value="high">High</option>
+                                                        <option value="urgent">Urgent</option>
+                                                    </select>
+                                                    <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                                                        Add Task
+                                                    </button>
+                                                </form>
+
+                                                <div className="space-y-2">
+                                                    {tasks.map(task => (
+                                                        <div key={task.id} className={'flex items-center justify-between p-3 rounded border ' + (task.status === 'completed' ? 'bg-gray-50 opacity-60' : 'bg-white')}>
+                                                            <div className="flex items-center gap-3">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={task.status === 'completed'}
+                                                                    onChange={e => handleTaskStatus(task.id, e.target.checked ? 'completed' : 'pending')}
+                                                                    className="w-5 h-5"
+                                                                />
+                                                                <div className={'w-2 h-2 rounded-full ' + getPriorityColor(task.priority)}></div>
+                                                                <div>
+                                                                    <p className={'font-medium ' + (task.status === 'completed' ? 'line-through' : '')}>{task.title}</p>
+                                                                    {task.due_date && (
+                                                                        <p className="text-sm text-gray-500">Due: {new Date(task.due_date).toLocaleDateString()}</p>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                            <span className={'text-xs px-2 py-1 rounded ' + (task.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800')}>
+                                                                {task.status}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                    {tasks.length === 0 && (
+                                                        <p className="text-gray-500 text-center py-4">No tasks yet. Create a task above.</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Activity Tab */}
+                                        {activeTab === 'activity' && (
+                                            <div className="space-y-3">
+                                                {activity.map(item => (
+                                                    <div key={item.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded">
+                                                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 text-sm">
+                                                            📝
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-sm">
+                                                                <span className="font-medium">{item.user_name || 'User'}</span>
+                                                                {' '}{item.action}
+                                                                {item.entity_type && <span className="text-gray-500"> on {item.entity_type}</span>}
+                                                            </p>
+                                                            <p className="text-xs text-gray-500">{new Date(item.created_at).toLocaleString()}</p>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                                {activity.length === 0 && (
+                                                    <p className="text-gray-500 text-center py-4">No recent activity</p>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="bg-white rounded-lg shadow p-8 text-center">
+                                    <p className="text-4xl mb-4">👥</p>
+                                    <h2 className="text-xl font-bold mb-2">No Team Selected</h2>
+                                    <p className="text-gray-600">Create a team or select one from the sidebar to get started.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Budget Page
+        const BudgetPage = () => {
+            const [budgets, setBudgets] = useState([]);
+            const [newBudget, setNewBudget] = useState({ name: '', category: '', amount: '', period: 'monthly', start_date: '' });
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                fetchBudgets();
+            }, []);
+
+            const fetchBudgets = async () => {
+                try {
+                    const res = await fetch('/api/features/budgets', {
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                    });
+                    const data = await res.json();
+                    setBudgets(data.success ? data.data : []);
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+                setLoading(false);
+            };
+
+            const handleAddBudget = async (e) => {
+                e.preventDefault();
+                try {
+                    const res = await fetch('/api/features/budgets', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newBudget)
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setBudgets([data.data, ...budgets]);
+                        setNewBudget({ name: '', category: '', amount: '', period: 'monthly', start_date: '' });
+                    }
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+            };
+
+            return (
+                <div className="p-6">
+                    <h1 className="text-2xl font-bold mb-6">📋 Budget Tracking</h1>
+                    
+                    {/* Add Budget Form */}
+                    <div className="bg-white rounded-lg shadow p-6 mb-6">
+                        <h2 className="text-lg font-bold mb-4">Create Budget</h2>
+                        <form onSubmit={handleAddBudget} className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                            <input type="text" placeholder="Budget Name" value={newBudget.name} onChange={e => setNewBudget({...newBudget, name: e.target.value})} className="border rounded px-3 py-2" required />
+                            <input type="text" placeholder="Category" value={newBudget.category} onChange={e => setNewBudget({...newBudget, category: e.target.value})} className="border rounded px-3 py-2" />
+                            <input type="number" step="0.01" placeholder="Amount $" value={newBudget.amount} onChange={e => setNewBudget({...newBudget, amount: e.target.value})} className="border rounded px-3 py-2" required />
+                            <select value={newBudget.period} onChange={e => setNewBudget({...newBudget, period: e.target.value})} className="border rounded px-3 py-2">
+                                <option value="monthly">Monthly</option>
+                                <option value="quarterly">Quarterly</option>
+                                <option value="yearly">Yearly</option>
+                            </select>
+                            <button type="submit" className="bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-700">Create</button>
+                        </form>
+                    </div>
+
+                    {/* Budgets List */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {budgets.map((budget, i) => {
+                            const spent = parseFloat(budget.spent || 0);
+                            const amount = parseFloat(budget.amount || 0);
+                            const percent = amount > 0 ? Math.min((spent / amount) * 100, 100) : 0;
+                            const remaining = amount - spent;
+                            return (
+                                <div key={i} className="bg-white rounded-lg shadow p-6">
+                                    <h3 className="font-bold text-lg">{budget.name}</h3>
+                                    <p className="text-sm text-gray-500">{budget.category || 'General'} • {budget.period}</p>
+                                    <div className="mt-4">
+                                        <div className="flex justify-between text-sm mb-1">
+                                            <span>Spent: {'$' + spent.toFixed(2)}</span>
+                                            <span>Budget: {'$' + amount.toFixed(2)}</span>
+                                        </div>
+                                        <div className="w-full bg-gray-200 rounded-full h-3">
+                                            <div className={'h-3 rounded-full ' + (percent > 90 ? 'bg-red-500' : percent > 70 ? 'bg-yellow-500' : 'bg-green-500')} style={{width: percent + '%'}}></div>
+                                        </div>
+                                        <p className={'text-sm mt-2 ' + (remaining < 0 ? 'text-red-600' : 'text-green-600')}>
+                                            {remaining >= 0 ? '$' + remaining.toFixed(2) + ' remaining' : '$' + Math.abs(remaining).toFixed(2) + ' over budget'}
+                                        </p>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        // Main Dashboard Page with Sidebar Layout
+        const DashboardPage = ({ user, onLogout, onNavigate }) => {
+            const [currentView, setCurrentView] = useState('overview');
+            const [stats, setStats] = useState(null);
+
+            useEffect(() => {
+                fetchDashboard();
+            }, []);
+
+            const fetchDashboard = async () => {
+                try {
+                    const response = await fetch('/api/dashboard', {
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        setStats(data.data.metrics);
+                    }
+                } catch (error) {
+                    console.error('Failed to fetch dashboard:', error);
+                }
+            };
+
+            const handleNavigation = (view) => {
+                if (view === 'import' || view === 'staff') {
+                    onNavigate(view);
+                } else {
+                    setCurrentView(view);
+                }
+            };
+
+            const renderContent = () => {
+                switch (currentView) {
+                    case 'reports': 
+                        return <ReportsPage />;
+                    case 'time': return <TimeTrackingPage />;
+                    case 'inventory': return <InventoryPage />;
+                    case 'budgets': return <BudgetPage />;
+                    case 'team': return <TeamPage />;
+                    case 'payments':
+                    case 'recurring':
+                    case 'tax':
+                    case 'bank':
+                        return (
+                            <div className="p-6">
+                                <div className="bg-white rounded-lg shadow p-8 text-center">
+                                    <p className="text-4xl mb-4">🚧</p>
+                                    <h2 className="text-xl font-bold mb-2">{currentView.charAt(0).toUpperCase() + currentView.slice(1)} Module</h2>
+                                    <p className="text-gray-600">This module is ready with full API support. UI coming soon!</p>
+                                    <p className="text-sm text-gray-500 mt-2">API: /api/features/{currentView === 'recurring' ? 'recurring-invoices' : currentView}/*</p>
+                                </div>
+                            </div>
+                        );
+                    default: return (
+                        <div className="p-6">
+                            <h1 className="text-2xl font-bold mb-6">📊 Dashboard Overview</h1>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                                <div className="bg-white p-6 rounded-lg shadow">
+                                    <p className="text-gray-600 text-sm">Total Income</p>
+                                    <p className="text-3xl font-bold text-green-600">${stats?.income?.toLocaleString() || '0'}</p>
+                                </div>
+                                <div className="bg-white p-6 rounded-lg shadow">
+                                    <p className="text-gray-600 text-sm">Total Expenses</p>
+                                    <p className="text-3xl font-bold text-red-600">${stats?.expenses?.toLocaleString() || '0'}</p>
+                                </div>
+                                <div className="bg-white p-6 rounded-lg shadow">
+                                    <p className="text-gray-600 text-sm">Profit</p>
+                                    <p className="text-3xl font-bold text-blue-600">${stats?.profit?.toLocaleString() || '0'}</p>
+                                </div>
+                                <div className="bg-white p-6 rounded-lg shadow">
+                                    <p className="text-gray-600 text-sm">Outstanding</p>
+                                    <p className="text-3xl font-bold text-orange-600">${stats?.outstanding?.toLocaleString() || '0'}</p>
+                                </div>
+                            </div>
+                            
+                            <div className="bg-white rounded-lg shadow p-6">
+                                <h2 className="text-xl font-bold mb-4">Welcome to Inverta!</h2>
+                                <p className="text-gray-600 mb-4">Your complete accounting platform with AI assistance, tax management, inventory control, and more.</p>
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div className="border rounded-lg p-4 bg-blue-50 border-blue-200 cursor-pointer hover:shadow" onClick={() => setCurrentView('reports')}>
+                                        <h3 className="font-semibold mb-2">📈 Reports</h3>
+                                        <p className="text-sm text-gray-600">P&L, Expenses, Income with Tips</p>
+                                    </div>
+                                    <div className="border rounded-lg p-4 cursor-pointer hover:shadow" onClick={() => setCurrentView('time')}>
+                                        <h3 className="font-semibold mb-2">⏱️ Time Tracking</h3>
+                                        <p className="text-sm text-gray-600">Track billable hours</p>
+                                    </div>
+                                    <div className="border rounded-lg p-4 cursor-pointer hover:shadow" onClick={() => setCurrentView('inventory')}>
+                                        <h3 className="font-semibold mb-2">📦 Inventory</h3>
+                                        <p className="text-sm text-gray-600">Manage stock & products</p>
+                                    </div>
+                                    <div className="border rounded-lg p-4 cursor-pointer hover:shadow" onClick={() => setCurrentView('budgets')}>
+                                        <h3 className="font-semibold mb-2">📋 Budgets</h3>
+                                        <p className="text-sm text-gray-600">Track spending limits</p>
+                                    </div>
+                                </div>
+                                <p className="text-xs text-blue-600 mt-4">💡 Tip: Click the 🤖 button in the bottom right for AI assistance!</p>
+                            </div>
+                        </div>
+                    );
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50 flex">
+                    <Sidebar currentView={currentView} onNavigate={handleNavigation} user={user} />
+                    
+                    <div className="main-content flex-1">
+                        <header className="bg-white shadow-sm">
+                            <div className="px-6 py-4 flex justify-between items-center">
+                                <h1 className="text-xl font-bold gradient-text">Inverta</h1>
+                                <div className="flex gap-4 items-center">
+                                    <span className="text-sm text-gray-600">👋 {user?.name || user?.email}</span>
+                                    <button onClick={onLogout} className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">Logout</button>
+                                </div>
+                            </div>
+                        </header>
+                        
+                        <main>
+                            {renderContent()}
+                        </main>
+                    </div>
+
+                    <AIChatbot />
+                </div>
+            );
+        };
+
+        // Simple Staff Page (Admin only)
+        const StaffPage = ({ user, onNavigate }) => {
+            return (
+                <div className="min-h-screen bg-gray-50">
+                    <header className="bg-white shadow-sm">
+                        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+                            <h1 className="text-2xl font-bold gradient-text">Staff Management</h1>
+                            <button onClick={() => onNavigate('dashboard')} className="px-4 py-2 text-gray-700 hover:text-blue-600">← Back to Dashboard</button>
+                        </div>
+                    </header>
+                    <main className="max-w-7xl mx-auto px-4 py-8">
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Staff Management</h2>
+                            <p className="text-gray-600">Manage your team members and their permissions here.</p>
+                            <p className="text-sm text-gray-500 mt-2">(Full staff management component will be loaded here)</p>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        // Simple Import Page with File Upload
+        const ImportPage = ({ user, onNavigate }) => {
+            const [file, setFile] = useState(null);
+            const [importType, setImportType] = useState('transactions');
+            const [loading, setLoading] = useState(false);
+            const [result, setResult] = useState(null);
+            const [error, setError] = useState('');
+            const [dragOver, setDragOver] = useState(false);
+
+            const handleDrop = (e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const droppedFile = e.dataTransfer.files[0];
+                if (droppedFile && droppedFile.name.endsWith('.csv')) {
+                    setFile(droppedFile);
+                    setError('');
+                } else {
+                    setError('Please upload a CSV file');
+                }
+            };
+
+            const handleFileSelect = (e) => {
+                const selectedFile = e.target.files[0];
+                if (selectedFile) {
+                    setFile(selectedFile);
+                    setError('');
+                }
+            };
+
+            const handleImport = async () => {
+                if (!file) {
+                    setError('Please select a file first');
+                    return;
+                }
+
+                setLoading(true);
+                setError('');
+                setResult(null);
+
+                try {
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('type', importType);
+
+                    const response = await fetch('/api/import/csv', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('token')}`
+                        },
+                        body: formData
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        setResult(data.data);
+                        setFile(null);
+                    } else {
+                        setError(data.error || 'Import failed');
+                    }
+                } catch (err) {
+                    setError('Network error: ' + err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50">
+                    <header className="bg-white shadow-sm">
+                        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+                            <h1 className="text-2xl font-bold gradient-text">CSV Import</h1>
+                            <button onClick={() => onNavigate('dashboard')} className="px-4 py-2 text-gray-700 hover:text-blue-600">← Back to Dashboard</button>
+                        </div>
+                    </header>
+                    <main className="max-w-7xl mx-auto px-4 py-8">
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <h2 className="text-xl font-bold mb-4">Import Data</h2>
+                            
+                            {/* Import Type Selection */}
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Import Type</label>
+                                <select
+                                    value={importType}
+                                    onChange={(e) => setImportType(e.target.value)}
+                                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="transactions">Transactions</option>
+                                    <option value="invoices">Invoices</option>
+                                    <option value="bills">Bills</option>
+                                    <option value="clients">Clients</option>
+                                    <option value="vendors">Vendors</option>
+                                </select>
+                            </div>
+
+                            {/* Drag & Drop Zone */}
+                            <div
+                                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                                onDragLeave={() => setDragOver(false)}
+                                onDrop={handleDrop}
+                                className={`border-2 border-dashed rounded-lg p-8 text-center transition ${
+                                    dragOver ? 'border-blue-500 bg-blue-50' : 'border-gray-300'
+                                }`}
+                            >
+                                <input
+                                    type="file"
+                                    accept=".csv"
+                                    onChange={handleFileSelect}
+                                    className="hidden"
+                                    id="file-input"
+                                />
+                                <label htmlFor="file-input" className="cursor-pointer">
+                                    <div className="text-4xl mb-2">📁</div>
+                                    <p className="text-gray-600 mb-2">
+                                        {file ? file.name : 'Drag and drop your CSV file here'}
+                                    </p>
+                                    <p className="text-sm text-gray-500">
+                                        or <span className="text-blue-600 underline">browse files</span>
+                                    </p>
+                                </label>
+                            </div>
+
+                            {/* File Info */}
+                            {file && (
+                                <div className="mt-4 p-3 bg-green-50 rounded-lg flex items-center justify-between">
+                                    <span className="text-green-700">✓ {file.name} ({(file.size / 1024).toFixed(1)} KB)</span>
+                                    <button onClick={() => setFile(null)} className="text-red-600 hover:text-red-700">Remove</button>
+                                </div>
+                            )}
+
+                            {/* Error */}
+                            {error && (
+                                <div className="mt-4 p-3 bg-red-50 text-red-600 rounded-lg">{error}</div>
+                            )}
+
+                            {/* Result */}
+                            {result && (
+                                <div className="mt-4 p-4 bg-green-50 rounded-lg">
+                                    <h3 className="font-semibold text-green-700 mb-2">Import Complete!</h3>
+                                    <p className="text-sm">Total rows: {result.totalRows}</p>
+                                    <p className="text-sm text-green-600">Successful: {result.successfulRows}</p>
+                                    {result.failedRows > 0 && (
+                                        <p className="text-sm text-red-600">Failed: {result.failedRows}</p>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Import Button */}
+                            <button
+                                onClick={handleImport}
+                                disabled={!file || loading}
+                                className="mt-6 w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {loading ? 'Importing...' : 'Import CSV'}
+                            </button>
+
+                            {/* CSV Format Help */}
+                            <div className="mt-6 p-4 bg-gray-50 rounded-lg">
+                                <h3 className="font-semibold mb-2">CSV Format Guide</h3>
+                                <p className="text-sm text-gray-600 mb-2">Your CSV should include the following columns based on import type:</p>
+                                <ul className="text-xs text-gray-500 space-y-1">
+                                    <li><strong>Transactions:</strong> date, type, amount, description, category</li>
+                                    <li><strong>Clients:</strong> name, email, phone, company, address</li>
+                                    <li><strong>Vendors:</strong> name, email, phone, company, address</li>
+                                    <li><strong>Invoices:</strong> invoice_number, client_name, date, due_date, amount</li>
+                                    <li><strong>Bills:</strong> bill_number, vendor_name, date, due_date, amount</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        // Render app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
